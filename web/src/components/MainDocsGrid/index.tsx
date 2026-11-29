@@ -3,7 +3,8 @@ import styles from "./MainDocsGrid.module.css";
 import { useHistory } from "@docusaurus/router";
 import useBaseUrl from "@docusaurus/useBaseUrl";
 import { useColorMode } from "@docusaurus/theme-common";
-import sidebarDocs from "./sidebarDocs";
+import { usePluginData } from "@docusaurus/useGlobalData";
+import { useSidebarDocs } from "../donneesDepartement";
 import ProgressBar from "./ProgressBar";
 
 export default function MainDocsGrid() {
@@ -15,7 +16,13 @@ export default function MainDocsGrid() {
   );
   const history = useHistory();
   const baseUrl = useBaseUrl("/");
+  // Route des docs telle que configurée pour le plugin docs-metadata (ex : "notes")
+  const { routeBasePath = "" } = (usePluginData(
+    "docusaurus-plugin-docs-metadata"
+  ) ?? {}) as { routeBasePath?: string };
   const { colorMode } = useColorMode();
+  // Les entrées de sidebars.js ; celles qui donnent un numéro de séance reçoivent leurs dates du site du département
+  const sidebarDocs = useSidebarDocs();
 
   useEffect(() => {
     fetch("docsMetadata.json")
@@ -27,22 +34,26 @@ export default function MainDocsGrid() {
     if (meta.length === 0) return;
     // Pour chaque entrée de la sidebar, trouver le doc correspondant (même si doublon)
     const docsList = sidebarDocs.map((entry: any) => {
-      const suffix = entry.id.split("/").pop();
-      const doc = meta.find((d: any) => d.id.endsWith(suffix));
+      // Retirer le préfixe numérique et le tiret (ex: 01-rencontre1.1 -> rencontre1.1)
+      const slug = entry.id.split("/").pop().replace(/^[0-9]+-/, "");
+      const doc = meta.find((d: any) => d.id.endsWith(slug));
       return {
         ...doc,
         _sidebarLabel: entry.label,
         _sidebarProps: entry.customProps,
         _sidebarClassName: entry.className,
+        _slug: slug,
       };
     });
     setDocs(docsList);
-  }, [meta]);
+  }, [meta, sidebarDocs]);
 
   const handleClick = (doc: any) => {
-    // Retirer le préfixe numérique et le tiret (ex: 01-rencontre1.1 -> rencontre1.1)
-    const slug = doc.id.replace(/^[0-9]+-/, "");
-    history.push(`${baseUrl}cours/${slug}`);
+    // Le slug vient de la sidebar : il reste valide même si le doc n’a pas de métadonnées
+    const slug = doc?._slug || doc?.id?.replace(/^[0-9]+-/, "");
+    if (!slug) return;
+    const prefix = routeBasePath ? `${routeBasePath}/` : "";
+    history.push(`${baseUrl}${prefix}${slug}`);
   };
 
   const getBackgroundColor = (className: string): string => {
@@ -63,6 +74,25 @@ export default function MainDocsGrid() {
       month: "long",
       day: "numeric",
     });
+  };
+
+  const resolveDocTitle = (doc: any): string => {
+    const frontmatterTitle =
+      typeof doc?.title === "string" && doc.title.trim().length > 0
+        ? doc.title.trim()
+        : undefined;
+    const sidebarTitle =
+      typeof doc?._sidebarLabel === "string" &&
+        doc._sidebarLabel.trim().length > 0
+        ? doc._sidebarLabel.trim()
+        : undefined;
+    const markdownTitle =
+      typeof doc?._documentTitle === "string" &&
+        doc._documentTitle.trim().length > 0
+        ? doc._documentTitle.trim()
+        : undefined;
+
+    return frontmatterTitle || sidebarTitle || markdownTitle || doc?.id || "";
   };
 
   return (
@@ -96,7 +126,7 @@ export default function MainDocsGrid() {
             }}
             //onClick={() => handleClick(doc)} désactive le click sur l'élément
             onMouseEnter={(e) => {
-              if(tooltip !== "cache") {
+              if (tooltip !== "cache") {
                 setHoveredIndex(i);
                 const rect = (
                   e.currentTarget as HTMLElement
@@ -105,14 +135,14 @@ export default function MainDocsGrid() {
               }
             }}
             onMouseLeave={() => {
-              if(tooltip !== "cache") {
+              if (tooltip !== "cache") {
                 setHoveredIndex(null);
                 setTooltipPos(null);
-              }              
+              }
             }}
           >
             <div>
-              <h3>{doc?.title || doc?._sidebarLabel || doc?.id}</h3>
+              <h3>{resolveDocTitle(doc)}</h3>
               <p>{doc?.description || ""}</p>
             </div>
             <div>
@@ -146,13 +176,13 @@ export default function MainDocsGrid() {
                 <ul style={{ margin: 0, paddingLeft: 16, whiteSpace: "nowrap" }}>
                   {Object.entries(calendrier).map(([nom, groupedate]) => (
                     (groupedate as Array<Record<string, string>>).map((groupeObj, index) => {
-                        const [groupe, date] = Object.entries(groupeObj)[0];
-                        return (
-                          <li key={index} style={{ whiteSpace: "nowrap" }}>
-                            {nom} - {groupe} : {formatDateFr(date)}
-                          </li>
-                        );
-                      })
+                      const [groupe, date] = Object.entries(groupeObj)[0];
+                      return (
+                        <li key={index} style={{ whiteSpace: "nowrap" }}>
+                          {nom} - {groupe} : {formatDateFr(date)}
+                        </li>
+                      );
+                    })
                   ))}
                 </ul>
               </div>
