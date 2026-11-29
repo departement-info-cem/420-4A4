@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import styles from "./MainDocsCalendar.module.css";
 import { useHistory } from "@docusaurus/router";
 import useBaseUrl from "@docusaurus/useBaseUrl";
-import sidebarDocs from "../MainDocsGrid/sidebarDocs";
+import { useSidebarDocs } from "../donneesDepartement";
 
 interface CalendarEvent {
   id: string;
@@ -33,6 +33,27 @@ export default function MainDocsCalendar({
   const [calendarEvents, setCalendarEvents] = useState<CalendarEvent[]>([]);
   const history = useHistory();
   const baseUrl = useBaseUrl("/");
+  // Les entrées de sidebars.js ; celles qui donnent un numéro de séance reçoivent leurs dates du site du département
+  const sidebarDocs = useSidebarDocs();
+
+  const resolveDocTitle = (doc: any): string => {
+    const frontmatterTitle =
+      typeof doc?.title === "string" && doc.title.trim().length > 0
+        ? doc.title.trim()
+        : undefined;
+    const sidebarTitle =
+      typeof doc?._sidebarLabel === "string" &&
+      doc._sidebarLabel.trim().length > 0
+        ? doc._sidebarLabel.trim()
+        : undefined;
+    const markdownTitle =
+      typeof doc?._documentTitle === "string" &&
+      doc._documentTitle.trim().length > 0
+        ? doc._documentTitle.trim()
+        : undefined;
+
+    return frontmatterTitle || sidebarTitle || markdownTitle || doc?.id || "";
+  };
 
   // Fonction pour créer un hash simple d'une chaîne
   const simpleHash = (str: string): number => {
@@ -113,7 +134,7 @@ export default function MainDocsCalendar({
           const [groupe, date] = Object.entries(groupeObj)[0];
           events.push({
             id: doc.id, // Utiliser directement l'ID du document
-            title: groupe + " - " + (doc?.title || doc?._sidebarLabel || doc?.id),
+            title: `${groupe} - ${resolveDocTitle(doc)}`,
             description: doc?.description || "",
             date: date as string,
             className: doc._sidebarClassName,
@@ -125,7 +146,7 @@ export default function MainDocsCalendar({
       }
     });
     setCalendarEvents(events);
-  }, [meta, professorName]);
+  }, [meta, professorName, sidebarDocs]);
 
   const handleEventClick = (event: CalendarEvent) => {
     // Trouver le document correspondant
@@ -147,7 +168,6 @@ export default function MainDocsCalendar({
 
     // Premier jour du mois
     const firstDay = new Date(year, month, 1);
-    const lastDay = new Date(year, month + 1, 0);
 
     // Premier lundi à afficher (peut être du mois précédent)
     const startDate = new Date(firstDay);

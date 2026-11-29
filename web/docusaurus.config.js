@@ -28,6 +28,29 @@ const config = {
     locales: ["fr"],
   },
 
+  stylesheets: [
+    {
+      href: 'https://fonts.googleapis.com',
+      rel: 'preconnect',
+    },
+    {
+      href: 'https://fonts.gstatic.com',
+      rel: 'preconnect',
+      crossorigin: 'anonymous',
+    },
+    {
+      href: 'https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,400..700;1,400..700&display=swap',
+      rel: 'stylesheet',
+    },
+    {
+      href: 'https://cdn.jsdelivr.net/npm/katex@0.13.24/dist/katex.min.css',
+      type: 'text/css',
+      integrity:
+        'sha384-odtC+0UGzzFL/6PNoE8rX/SPcQDXBJ+uRepguP4QkPCm2LBxH3FA3y+fKSiJ+AmM',
+      crossorigin: 'anonymous',
+    },
+  ],
+
   markdown: {
     mermaid: true,
     hooks: {
@@ -56,17 +79,21 @@ const config = {
     ],
   ],
 
-  stylesheets: [
-    {
-      href: 'https://cdn.jsdelivr.net/npm/katex@0.13.24/dist/katex.min.css',
-      type: 'text/css',
-      integrity:
-        'sha384-odtC+0UGzzFL/6PNoE8rX/SPcQDXBJ+uRepguP4QkPCm2LBxH3FA3y+fKSiJ+AmM',
-      crossorigin: 'anonymous',
-    },
+  plugins: [
+    '@docusaurus/plugin-ideal-image',
+    [
+      require.resolve("./plugins/docs-metadata"),
+      {
+        docsDir: "docs/01-cours",
+      },
+    ],
+    [
+      require.resolve("./plugins/quiz"),
+      {
+        // Par défaut, utilise le serveur de courtage public gratuit de PeerJS.
+      },
+    ],
   ],
-
-  plugins: [require.resolve("./plugins/docs-metadata")],
 
   themeConfig:
     /** @type {import('@docusaurus/preset-classic').ThemeConfig} */
@@ -87,13 +114,17 @@ const config = {
           // pour l'instant sur le site Web.
           /*
           {
-            type: "doc",
-            docId: "cours/rencontre1.1",
+            // Mène au prochain cours selon l'horaire du premier prof trouvé dans
+            // sidebars.js, sinon au premier cours de la sidebar
+            type: "custom-prochainCours",
             position: "left",
+            sidebarId: "docs",
             label: "Cours",
           },
           {
-            type: "docSidebar",
+            // Mène au TP dont le nom (ex : « TP1 - ... ») est contenu dans le className
+            // du prochain cours qui en mentionne un (ex : remise-tp1), sinon au premier TP
+            type: "custom-tpCourant",
             position: "left",
             sidebarId: "tp",
             label: "Travaux Pratiques",
@@ -144,6 +175,12 @@ const config = {
               {
                 label: "GitHub",
                 href: `https://github.com/departement-info-cem/${siteConfig.nomUrl}`,
+              },
+              {
+                // Seul lien vers cette page, qui n'est ni dans le menu ni
+                // dans les barres latérales.
+                label: "Proposer une correction",
+                to: "/contribuer",
               },
             ],
           },
